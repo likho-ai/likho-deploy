@@ -50,14 +50,22 @@ data:
 
         location = /healthz { return 200 "ok\n"; add_header Content-Type text/plain; }
 
-        # likho-api: GraphQL, REST, API docs
+        # likho-api: GraphQL, REST, API docs. Analysis and exports can take minutes, so the
+        # timeouts are longer than nginx's 60 s, and a timeout (504) is passed on as it is instead
+        # of being reported as a service that is not running.
         location /graphql {
           set $api http://{{ $api }};
           proxy_pass $api;
+          proxy_read_timeout 300s;
+          proxy_send_timeout 300s;
+          error_page 502 503 = @down;
         }
         location /api/ {
           set $api http://{{ $api }};
           proxy_pass $api;
+          proxy_read_timeout 300s;
+          proxy_send_timeout 300s;
+          error_page 502 503 = @down;
         }
         # Live transcript lines (server-sent events): never buffer, keep the connection open.
         location /events/ {
@@ -66,7 +74,8 @@ data:
           proxy_buffering off;
           proxy_cache off;
           proxy_read_timeout 1h;
-          proxy_set_header Host              $host;
+          error_page 502 503 = @down;
+          proxy_set_header Host             $host;
           proxy_set_header X-Real-IP         $remote_addr;
           proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
           proxy_set_header X-Forwarded-Proto $forwarded_proto;
